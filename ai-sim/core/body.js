@@ -167,8 +167,11 @@
       }
     }
     shiftHumanoid(h, 0, 0.003 - lowestPoint(h));
+    // A little randomness so no two starts are identical. Standing starts get
+    // only a whisper of it — a real shove would knock anyone over.
     if (rng) {
-      for (const name in h.parts) h.parts[name].setAngularVelocity(rng.range(-0.4, 0.4));
+      const k = pose === 'stand' ? 0.03 : 0.4;
+      for (const name in h.parts) h.parts[name].setAngularVelocity(rng.range(-k, k));
     }
   }
 

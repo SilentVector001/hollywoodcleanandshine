@@ -37,7 +37,7 @@ check('random newborn episode runs without NaNs', () => {
   }
 });
 
-check('standing pose holds with neutral-ish muscles', () => {
+check('standing pose starts at full height', () => {
   const hab = new AISim.Habitat({ stage: 2, seed: 3, pose: 'stand' });
   const y0 = hab.agent.parts.head.getPosition().y;
   console.log(`    head starts at ${y0.toFixed(2)} m`);
@@ -78,7 +78,42 @@ check('agent file round-trips', () => {
   assert.strictEqual(back.name, 'Test');
 });
 
-check('one learning round updates the brain', async () => {});
+check('the helping hand lifts and steadies the chest', () => {
+  const brain = new AISim.Brain([AISim.N_IN, 2, AISim.N_OUT]);
+  const chestAfter = (assist) => {
+    const hab = new AISim.Habitat({ stage: 1, seed: 21, pose: 'lyingBack', assist });
+    for (let i = 0; i < 120; i++) hab.step(brain);
+    return hab.agent.parts.chest.getPosition().y;
+  };
+  const without = chestAfter(0);
+  const withHelp = chestAfter(1);
+  console.log(`    chest height after 2 s: ${without.toFixed(2)} m alone, ${withHelp.toFixed(2)} m with help`);
+  assert(withHelp > without + 0.2);
+});
+
+check('levels get rarer as experience grows', () => {
+  assert.strictEqual(AISim.levelForXp(0), 1);
+  for (let L = 1; L < 30; L++) {
+    assert.strictEqual(AISim.levelForXp(AISim.xpForLevel(L)), L);
+    assert(AISim.xpForLevel(L + 1) > AISim.xpForLevel(L));
+  }
+});
+
+check('graduation moves on a stage, grows the brain and offers help', () => {
+  const s = AISim.newAgentState({ seed: 3 });
+  const exam = { episodes: 4, mealsTotal: 8, seconds: 48, meals: 2, mealsStanding: 0, standFrac: 0, progress: 3, meanHead: 0.3, meanPelvis: 0.2, gotUp: 0, falls: 0, progressUpright: 0 };
+  const practice = { episodes: 96, meals: 50, seconds: 1152, meanFitness: 10 };
+  for (let g = 0; g < 45; g++) {
+    AISim.afterGeneration(s, exam, practice);
+    s.generation++;
+  }
+  assert.strictEqual(s.stage, 1);
+  assert.strictEqual(s.assist, 1);
+  assert.deepStrictEqual(s.brain.layers, [AISim.N_IN, 32, 32, AISim.N_OUT]);
+  assert.strictEqual(s.brain.theta.length, AISim.paramCount(s.brain.layers));
+  assert.strictEqual(s.es.m.length, s.brain.theta.length);
+});
+
 (async () => {
   const s = AISim.newAgentState({ seed: 1 });
   const before = s.brain.theta.slice();

@@ -49,6 +49,7 @@
       generation: 0,
       stage: 0,
       stageSince: 0,
+      assist: 0,
       stageLog: [{ stage: 0, g: 0, t: now }],
       brain: { layers, theta },
       es: Object.assign({}, ES_DEFAULTS, { m: new Float32Array(n), v: new Float32Array(n), t: 0 }),
@@ -118,6 +119,7 @@
     if (s.brain.theta.length !== AISim.paramCount(s.brain.layers)) throw new Error('Corrupt brain file');
     s.es = Object.assign({}, ES_DEFAULTS, s.es);
     s.trainedBy = s.trainedBy || {};
+    s.assist = s.assist || 0;
     return s;
   }
 

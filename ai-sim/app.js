@@ -199,12 +199,13 @@
       } else {
         this.brain.params.set(st.brain.theta);
       }
+      if (this.hab) this.hab.assist = st.assist || 0;
     }
     newAttempt() {
       const st = this.app.state;
       this.syncBrain();
       this.stage = st.stage;
-      this.hab = new A.Habitat({ stage: st.stage, seed: A.randomSeed() });
+      this.hab = new A.Habitat({ stage: st.stage, seed: A.randomSeed(), assist: st.assist || 0 });
       this.trail = [];
       this.ballAppear = 0;
       this.attempts++;
@@ -266,7 +267,8 @@
       const dist = Math.hypot(b.x - c.x, b.y - c.y);
       const where = dx >= 0 ? 'ahead' : 'behind';
       const high = b.y > 1.0 ? ', up high' : '';
-      return `${name} is ${posture} · food ${where}, ${dist.toFixed(1)} m away${high}`;
+      const help = hab.assist > 0.01 ? ` · helping hand ${Math.round(hab.assist * 100)}%` : '';
+      return `${name} is ${posture} · food ${where}, ${dist.toFixed(1)} m away${high}${help}`;
     }
   }
 
@@ -399,6 +401,7 @@
       const hab = life.hab;
       this.drawBall(ctx, hab, life, t);
       this.drawTrail(ctx, life);
+      this.drawHelpingHand(ctx, hab);
       this.drawAgent(ctx, hab, t);
       this.drawFx(ctx, life);
     }
@@ -433,6 +436,32 @@
       ctx.fillStyle = core;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // The helping hand: a soft tether from the ceiling to the chest whose
+    // brightness shows how much support the agent still gets.
+    drawHelpingHand(ctx, hab) {
+      const a = hab.assist || 0;
+      if (a <= 0.01) return;
+      const c = hab.agent.parts.chest.getPosition();
+      const x = this.X(c.x);
+      const y = this.Y(c.y);
+      const top = this.Y(A.ROOM.h);
+      const g = ctx.createLinearGradient(0, top, 0, y);
+      g.addColorStop(0, `rgba(255,220,160,${0.05 + 0.15 * a})`);
+      g.addColorStop(1, `rgba(255,220,160,${0.15 + 0.6 * a})`);
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 1 + 2 * a;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = `rgba(255,220,160,${0.25 + 0.6 * a})`;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(2.5, 0.035 * this.s), 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -1132,8 +1161,8 @@
       const L = st.brain.layers;
       const neurons = L.slice(1, -1).reduce((a, b) => a + b, 0);
       const lvl = st.growth.level;
-      const xpLo = 4 * (lvl - 1) * (lvl - 1);
-      const xpHi = 4 * lvl * lvl;
+      const xpLo = A.xpForLevel(lvl);
+      const xpHi = A.xpForLevel(lvl + 1);
       const xpFrac = Math.max(0, Math.min(1, (st.growth.xp - xpLo) / (xpHi - xpLo)));
       const sk = st.skill || {};
       const items = [

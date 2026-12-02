@@ -48,6 +48,7 @@
       theta: state.brain.theta,
       sigma: es.sigma,
       stage: state.stage,
+      assist: state.assist || 0,
       tasks,
     };
   }

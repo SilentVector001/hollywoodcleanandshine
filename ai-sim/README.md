@@ -99,9 +99,18 @@ The room itself does the teaching, by changing where the food appears:
 | Stage | The food… | So the agent learns to… | Graduates when… |
 |---|---|---|---|
 | 1 · Crawl | sits on the floor, out of arm's reach | wriggle, roll, scoot, crawl | it reaches the food in most attempts |
-| 2 · Stand | floats at head height, close by. Some attempts start on its feet ("supported standing"), the rest on the floor | balance, then get up off the floor by itself | it stands half the time, eats while standing, and has got up by itself |
-| 3 · Walk | appears 2–4.5 m away, chest high | walk upright and get back up after falls | about one standing meal per attempt |
+| 2 · Stand | floats at head height, close by. Some attempts start on its feet ("supported standing"), the rest on the floor | balance, then get up off the floor by itself | it stands half the time **with no help**, eats while standing, and has got up by itself |
+| 3 · Walk | appears 2–4.5 m away, chest high | walk upright and get back up after falls | about one standing meal per attempt, **with no help** |
 | 4 · Forage | keeps moving anywhere in the room | search, turn, travel, repeat | (lifelong) |
+
+**The helping hand.** No body this tall balances by holding still; balance
+means constant tiny corrections, and those are hard to discover from scratch.
+So, the way a parent holds a toddler's hands, the Stand stage begins with a
+gentle support: a soft lift and steadying pull at the chest, drawn as a dashed
+tether from the ceiling. It **fades automatically** while the agent stands at
+least 40% of the time, pauses when it struggles, and returns a little if it
+really can't cope. Graduating to the next stage requires standing with **no
+help at all**. It returns briefly, and weaker, for the first steps of walking.
 
 **Growth:**
 
@@ -112,6 +121,18 @@ The room itself does the teaching, by changing where the food appears:
   skills build on old ones.
 - The **journal** records milestones such as the first meal, first time standing,
   stage graduations, brain growth, levels and lifetime meal counts.
+
+### What to expect (from test runs on a 4-core machine)
+
+| Milestone | Practice rounds | Roughly |
+|---|---|---|
+| First meal | 1–5 | seconds |
+| Crawls to food reliably → graduates | 40–80 | 1–2 minutes |
+| Stands with the helping hand, reaching up for food | 80–200 | a few minutes |
+| Helping hand fades to zero; standing alone | thousands | hours of cloud practice |
+| Walking, then foraging | not yet observed in testing | probably days. If it plateaus, the stage settings are the knobs to adjust |
+
+One cloud session is about 2,000 rounds, and there are eight a day.
 
 ---
 

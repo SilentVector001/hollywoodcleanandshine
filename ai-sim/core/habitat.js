@@ -33,6 +33,8 @@
       const planck = root.planck;
       this.stage = opts.stage || 0;
       this.S = AISim.STAGES[this.stage];
+      // "Helping hand" strength, 0..1 — see applyAssist().
+      this.assist = opts.assist || 0;
       this.rng = AISim.makeRng(opts.seed >>> 0);
       this.room = AISim.ROOM;
       this.world = new planck.World({ gravity: { x: 0, y: -9.81 }, allowSleep: false });
@@ -187,6 +189,7 @@
       const out = brain.forward(this.observe());
       this.lastOut = out;
       AISim.driveJoints(this.agent, out);
+      if (this.assist > 0) this.applyAssist();
       this.world.step(AISim.DT, 8, 3);
       this.time += AISim.DT;
       this.timeSinceMeal += AISim.DT;
@@ -240,6 +243,29 @@
       m.steps++;
     }
 
+    /*
+     * The helping hand: like a parent holding a toddler's hands. A soft
+     * upward pull on the chest (at most ~60% of body weight) plus a gentle
+     * nudge toward upright. The curriculum fades it out as the agent gets
+     * steadier, and the agent must graduate without it.
+     */
+    applyAssist() {
+      const a = this.assist;
+      const chest = this.agent.parts.chest;
+      const p = chest.getPosition();
+      const v = chest.getLinearVelocity();
+      const maxLift = 0.6 * 72 * 9.81 * a;
+      let fy = a * (1500 * (1.36 - p.y) - 150 * v.y);
+      fy = fy < 0 ? 0 : fy > maxLift ? maxLift : fy;
+      const fx = -a * 40 * v.x;
+      chest.applyForceToCenter({ x: fx, y: fy }, true);
+      const ang = Math.atan2(Math.sin(chest.getAngle()), Math.cos(chest.getAngle()));
+      let tq = a * (-300 * ang - 30 * chest.getAngularVelocity());
+      const maxT = 150 * a;
+      tq = tq < -maxT ? -maxT : tq > maxT ? maxT : tq;
+      chest.applyTorque(tq, true);
+    }
+
     relocateBall() {
       const rng = this.rng;
       const W = this.room.w;
@@ -288,8 +314,8 @@
     }
   }
 
-  function runEpisode(brain, stage, ep) {
-    const hab = new Habitat({ stage, seed: ep.seed, side: ep.side || 0 });
+  function runEpisode(brain, stage, ep, assist) {
+    const hab = new Habitat({ stage, seed: ep.seed, side: ep.side || 0, assist: assist || 0 });
     const steps = Math.round(AISim.STAGES[stage].episodeSeconds / AISim.DT);
     for (let i = 0; i < steps; i++) hab.step(brain);
     return hab.summary();
@@ -304,6 +330,7 @@
    */
   function evaluateTasks(job) {
     const { layers, theta, sigma, stage, tasks } = job;
+    const assist = job.assist || 0;
     const S = AISim.STAGES[stage];
     const brain = new AISim.Brain(layers);
     const noise = new Float32Array(theta.length);
@@ -322,7 +349,7 @@
         meanHead: 0, meanPelvis: 0, gotUp: 0, falls: 0, seconds: 0,
       };
       for (const ep of t.episodes) {
-        const m = runEpisode(brain, stage, ep);
+        const m = runEpisode(brain, stage, ep, assist);
         fit += S.fitness(m);
         for (const k in agg) agg[k] += m[k];
       }

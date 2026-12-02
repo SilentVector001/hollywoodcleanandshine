@@ -46,7 +46,8 @@
       fitness: (m) =>
         1 * m.meals + 10 * m.mealsStanding + 2 * m.progressUpright + 10 * m.standFrac +
         6 * clamp01((m.meanHead - 0.25) / 1.45) + 3 * clamp01((m.meanPelvis - 0.15) / 0.8),
-      graduate: (avg) => avg.standFrac >= 0.5 && avg.mealsStanding >= 0.6 && avg.gotUp >= 0.15,
+      assist: 1.0, // the helping hand starts strong here…
+      graduate: (avg, st) => st.assist <= 0.02 && avg.standFrac >= 0.5 && avg.mealsStanding >= 0.6 && avg.gotUp >= 0.15,
     },
     {
       key: 'walk',
@@ -58,7 +59,8 @@
       fitness: (m) =>
         4 * m.meals + 10 * m.mealsStanding + 4 * m.progressUpright + 1 * m.progress +
         4 * m.standFrac - 2 * m.falls,
-      graduate: (avg) => avg.mealsStanding >= 1.0 && avg.standFrac >= 0.6,
+      assist: 0.4, // …and briefly returns for the first wobbly steps
+      graduate: (avg, st) => st.assist <= 0.02 && avg.mealsStanding >= 1.0 && avg.standFrac >= 0.6,
     },
     {
       key: 'forage',
@@ -80,8 +82,13 @@
   const BRAIN_MAX_WIDTH = 64;
   const HISTORY_MAX = 1500;
 
+  // Each level needs ~1.6× the experience of the one before, so levels come
+  // quickly in infancy and become rarer, more meaningful steps later.
   function levelForXp(xp) {
-    return 1 + Math.floor(Math.sqrt(xp / 4));
+    return 1 + Math.floor(Math.log(1 + xp / 10) / Math.log(1.6) + 1e-9);
+  }
+  function xpForLevel(level) {
+    return 10 * (Math.pow(1.6, level - 1) - 1);
   }
 
   function journal(state, text) {
@@ -138,9 +145,11 @@
     }
     if (!f.firstStand && exam.standFrac > 0.15) {
       f.firstStand = state.generation;
-      journal(state, `${name} balanced on two feet for the first time.`);
+      journal(state, state.assist > 0.02
+        ? `${name} stood on two feet for the first time (with a helping hand).`
+        : `${name} balanced on two feet for the first time.`);
     }
-    if (!f.firstGetUp && exam.gotUp > 0) {
+    if (!f.firstGetUp && exam.gotUp > 0 && !(state.assist > 0.02)) {
       f.firstGetUp = state.generation;
       journal(state, `${name} got up off the floor all by itself for the first time!`);
     }
@@ -171,13 +180,22 @@
       journal(state, `Growth: ${name} reached level ${lvl}.`);
     }
 
+    // ---- the helping hand fades as the agent gets steadier ----------------
+    if (state.assist > 0) {
+      const before = state.assist;
+      if (avg.standFrac > 0.4) state.assist = Math.max(0, state.assist - 0.003);
+      else if (avg.standFrac < 0.2 && state.window.length >= 10) state.assist = Math.min(S.assist || 1, state.assist + 0.001);
+      if (before > 0.5 && state.assist <= 0.5) journal(state, `${name} now needs only half as much help to stay up.`);
+      if (before > 0 && state.assist === 0) journal(state, `${name} is standing without any help at all!`);
+    }
+
     // ---- graduation ------------------------------------------------------
     const gensInStage = state.generation - state.stageSince;
     if (
       S.graduate &&
       gensInStage >= MIN_GENS_PER_STAGE &&
       state.window.length >= GRADUATION_WINDOW &&
-      S.graduate(avg)
+      S.graduate(avg, state)
     ) {
       const next = STAGES[state.stage + 1];
       journal(state, `Milestone: ${S.title} mastered after ${gensInStage.toLocaleString()} practice rounds. New challenge — ${next.title}: ${next.goal}`);
@@ -187,6 +205,10 @@
       state.window = [];
       state.growth.xp += 25;
       growBrain(state);
+      if (next.assist) {
+        state.assist = next.assist;
+        journal(state, `A helping hand: like a parent holding a toddler's hands, a gentle support steadies ${name} while learning to ${next.title.toLowerCase()}. It fades as ${name} gets steadier.`);
+      }
     }
 
     // ---- history for the progress chart ---------------------------------
@@ -220,6 +242,7 @@
   AISim.STAGES = STAGES;
   AISim.afterGeneration = afterGeneration;
   AISim.levelForXp = levelForXp;
+  AISim.xpForLevel = xpForLevel;
   AISim.addJournal = journal;
   AISim.fmtDays = fmtDays;
 })(typeof self !== 'undefined' ? self : globalThis);
