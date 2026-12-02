@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f1a" />
+  <title>Genesis Room — an AI that learns to live</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="identity">
+      <button id="agentName" class="name" title="Rename">Ari</button>
+      <span id="stageBadge" class="badge">Stage 1 · Crawl</span>
+      <span id="levelBadge" class="badge soft">Level 1</span>
+    </div>
+    <div id="sourceLine" class="source">Starting…</div>
+  </header>
+
+  <main>
+    <section class="stage-wrap">
+      <canvas id="world" aria-label="The room, seen from the side, with the agent and the food"></canvas>
+      <div id="overlay" class="overlay hidden"></div>
+      <div class="status-line">
+        <span id="statusText">Waking up…</span>
+        <span id="sessionMeals" class="session-meals">0 meals watched</span>
+      </div>
+      <div class="attempt"><div id="attemptBar"></div></div>
+    </section>
+
+    <section class="controls" aria-label="Controls">
+      <button id="btnPlay" class="primary">⏸ Pause</button>
+      <button id="btnEnd">⏹ End</button>
+      <button id="btnRestart">↺ Restart</button>
+      <div class="seg" role="group" aria-label="Viewing speed">
+        <button data-speed="1" class="on">1×</button>
+        <button data-speed="2">2×</button>
+        <button data-speed="4">4×</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="practiceToggle" /> <span>Practise in this browser</span></label>
+    </section>
+
+    <section class="banner hidden" id="banner"></section>
+
+    <section class="goal card">
+      <div class="label">Current challenge</div>
+      <div id="goalText" class="goal-text">…</div>
+      <div class="stage-track" id="stageTrack"></div>
+    </section>
+
+    <section class="stats" id="stats"></section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Growth over time</h2>
+        <span class="hint">each point = the agent's own skill, averaged over its last 30 practice rounds</span>
+      </div>
+      <div class="viz-root">
+        <div class="chart-block">
+          <div class="chart-title">Meals per attempt</div>
+          <div class="chart-holder"><canvas id="chartMeals" class="chart"></canvas></div>
+        </div>
+        <div class="chart-block">
+          <div class="chart-title">Time spent standing (%)</div>
+          <div class="chart-holder"><canvas id="chartStand" class="chart"></canvas></div>
+        </div>
+        <div id="chartTip" class="tip hidden" role="status"></div>
+        <details class="table-view">
+          <summary>Show as a table</summary>
+          <div id="historyTable"></div>
+        </details>
+      </div>
+    </section>
+
+    <section class="two-col">
+      <div class="card">
+        <div class="card-head"><h2>Journal</h2><span class="hint">milestones, newest first</span></div>
+        <ol id="journal" class="journal"></ol>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Brain activity</h2><span class="hint">live</span></div>
+        <canvas id="brainView" class="brain-view"></canvas>
+        <div class="brain-legend"><span>senses</span><span>thinking</span><span>thinking</span><span>muscles</span></div>
+        <div id="brainInfo" class="hint center"></div>
+      </div>
+    </section>
+
+    <section class="card explain">
+      <details>
+        <summary><h2>How does it learn? (the short, intuitive version)</h2></summary>
+        <div class="explain-body">
+          <p><b>The body is a puppet with 14 muscles.</b> Each joint (neck, spine, shoulders, elbows, hips, knees, ankles) has a motor. The brain doesn't move limbs directly. It picks a <i>target angle</i> for each joint, and the motor pulls toward it, the way you "decide" where your hand should be and your muscles work out the rest.</p>
+          <p><b>The brain is a small web of artificial neurons.</b> 46 senses go in: where each joint is, which way the body leans, whether feet or hands touch the floor, where the food is, and an inner rhythm like a heartbeat. 15 commands come out: 14 muscle targets plus one "turn around" impulse.</p>
+          <p><b>Learning is practice with a vote.</b> Every round, the agent imagines about 48 slightly different versions of itself (a bit more knee here, a bit less arm there) and tries each one. Versions that got closer to the food vote "more of that"; worse ones vote "less of that". The brain takes one small step the way the votes point. It's like a child repeating a wobble thousands of times, keeping whatever worked a little better. The technique is called <i>Evolution Strategies</i>.</p>
+          <p><b>The room is the teacher.</b> At first the food sits on the floor, so any wriggle that gets closer counts. Once it crawls reliably, the food floats higher, so standing up starts to pay. Then the food appears farther away, so walking pays. After that, the food keeps moving for life.</p>
+          <p><b>It grows.</b> Every meal adds experience points and levels. Each time it masters a stage, its brain grows new neurons. They start out silent and get wired in through practice, much like new skills building on old ones.</p>
+          <p><b>It lives in the cloud.</b> While this page is closed, a scheduled job on GitHub's computers keeps running practice rounds and saves the brain. When you come back, the app loads the newest version, so you can see how far it got while you were away.</p>
+        </div>
+      </details>
+    </section>
+
+    <section class="card more">
+      <div class="card-head"><h2>Save &amp; share</h2></div>
+      <div class="row">
+        <button id="btnCloud">☁ Check cloud now</button>
+        <button id="btnExport">⬇ Export brain</button>
+        <label class="file-btn">⬆ Import brain<input type="file" id="importFile" accept="application/json,.json" hidden /></label>
+      </div>
+      <p class="hint">Everything auto-saves in this browser. "Export" downloads the whole agent (brain, history, journal) as one file.</p>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="vendor/planck.min.js"></script>
+  <script src="core/rng.js"></script>
+  <script src="core/brain.js"></script>
+  <script src="core/body.js"></script>
+  <script src="core/curriculum.js"></script>
+  <script src="core/habitat.js"></script>
+  <script src="core/state.js"></script>
+  <script src="core/trainer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

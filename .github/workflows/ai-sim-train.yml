@@ -1,0 +1,86 @@
+# Genesis Room — cloud practice for the AI agent.
+#
+# Every few hours GitHub runs the agent's practice on its own computers, so the
+# agent keeps learning while the app is closed. The brain is saved to the
+# `ai-sim-state` branch (a single file, agent.json, overwritten each time so the
+# repository doesn't grow). The app at ai-sim/index.html loads it from there.
+#
+# Manual controls (GitHub → Actions → "AI Sim – cloud practice" → Run workflow):
+#   minutes : how long to practise this time
+#   reset   : start over with a brand-new newborn (erases the cloud agent)
+#   name    : name for a new agent (only used with reset)
+#
+# To stop cloud practice: Actions → this workflow → "…" → Disable workflow.
+name: AI Sim – cloud practice
+
+on:
+  schedule:
+    - cron: '17 */3 * * *' # every 3 hours (GitHub may delay scheduled runs a little)
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'Practice minutes (1–340)'
+        default: '40'
+        required: false
+      reset:
+        description: 'Start over with a brand-new newborn agent (erases the cloud agent)'
+        type: boolean
+        default: false
+      name:
+        description: 'Name for a new agent (only used with reset)'
+        default: 'Ari'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-sim-practice
+  cancel-in-progress: false
+
+jobs:
+  practice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Self-test the simulation
+        run: node ai-sim/trainer/selftest.js
+
+      - name: Fetch the current brain from the cloud branch
+        run: |
+          mkdir -p "$RUNNER_TEMP/brain"
+          if git fetch --depth=1 origin ai-sim-state 2>/dev/null; then
+            git show FETCH_HEAD:agent.json > "$RUNNER_TEMP/brain/agent.json" || true
+          fi
+          ls -la "$RUNNER_TEMP/brain"
+
+      - name: Practise
+        env:
+          MINUTES: ${{ github.event.inputs.minutes || '40' }}
+          RESET: ${{ github.event.inputs.reset || 'false' }}
+          AGENT_NAME: ${{ github.event.inputs.name || 'Ari' }}
+        run: |
+          args=(--state "$RUNNER_TEMP/brain/agent.json" --minutes "$MINUTES" --source cloud --name "$AGENT_NAME")
+          if [ "$RESET" = "true" ]; then args+=(--reset); fi
+          node ai-sim/trainer/train.js "${args[@]}"
+
+      - name: Save the brain to the cloud branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          cd "$RUNNER_TEMP/brain"
+          rm -f agent.json.tmp
+          git init -q -b ai-sim-state
+          git config user.name "genesis-room-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          printf '# Genesis Room — cloud brain\n\nWritten automatically by the "AI Sim – cloud practice" workflow. Do not edit by hand.\n' > README.md
+          git add agent.json README.md
+          git commit -q -m "Cloud practice: $(node -e 'const s=require("./agent.json");console.log(`${s.name} round ${s.generation}, stage ${s.stage+1}, level ${s.growth.level}`)')"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${REPO}.git" ai-sim-state
