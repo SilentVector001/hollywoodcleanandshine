@@ -67,6 +67,7 @@
       history: [],
       journal: [],
       growth: { level: 1, xp: 0 },
+      lumen: { eaten: 0, clarity: 0, doses: [] },
       flags: {},
       trainedBy: {},
     };
@@ -119,6 +120,17 @@
     if (s.brain.theta.length !== AISim.paramCount(s.brain.layers)) throw new Error('Corrupt brain file');
     s.es = Object.assign({}, ES_DEFAULTS, s.es);
     s.trainedBy = s.trainedBy || {};
+    s.lumen = s.lumen || { eaten: 0, clarity: 0, doses: [] };
+    // Brains born before a new sense existed get an input for it, wired to
+    // zero — exactly the same behaviour until practice starts using it.
+    if (s.brain.layers[0] < AISim.N_IN) {
+      const old = s.brain.layers;
+      const layers = [AISim.N_IN].concat(old.slice(1));
+      s.brain.theta = AISim.remapParams(old, layers, s.brain.theta, null);
+      s.es.m = AISim.remapParams(old, layers, s.es.m, null);
+      s.es.v = AISim.remapParams(old, layers, s.es.v, null);
+      s.brain.layers = layers;
+    }
     s.assist = s.assist || 0;
     return s;
   }

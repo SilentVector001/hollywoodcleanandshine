@@ -11,7 +11,8 @@
   const AISim = root.AISim || (root.AISim = {});
 
   const N_JOINTS = 14;
-  const N_IN = N_JOINTS * 2 + 3 + 2 + 2 + 4 + 4 + 2 + 1; // = 46 senses
+  const N_IN = N_JOINTS * 2 + 3 + 2 + 2 + 4 + 4 + 2 + 1 + 1; // = 47 senses (last: Lumen)
+  const LUMEN_TRAIN_CHANCE = 0.1; // in practice, 1 food in 10 glows with Lumen
   const N_OUT = N_JOINTS + 1; // 14 muscles + "turn around"
   const TURN_COOLDOWN = 1.5; // seconds
   const TURN_MAX_TILT_COS = Math.cos((45 * Math.PI) / 180);
@@ -35,6 +36,9 @@
       this.S = AISim.STAGES[this.stage];
       // "Helping hand" strength, 0..1 — see applyAssist().
       this.assist = opts.assist || 0;
+      // Lumen: rare "brain food". Same meal, but Ari can sense it (see observe).
+      this.lumenChance = opts.lumenChance || 0;
+      this.ballLumen = false;
       this.rng = AISim.makeRng(opts.seed >>> 0);
       this.room = AISim.ROOM;
       this.world = new planck.World({ gravity: { x: 0, y: -9.81 }, allowSleep: false });
@@ -181,6 +185,7 @@
       o[k++] = Math.sin(2 * Math.PI * CPG_HZ * this.time);
       o[k++] = Math.cos(2 * Math.PI * CPG_HZ * this.time);
       o[k++] = this.turnCooldown <= 0 ? 1 : 0;
+      o[k++] = this.ballLumen ? 1 : 0; // the Lumen sense: "this food glows"
       return o;
     }
 
@@ -215,7 +220,8 @@
         m.meals++;
         if (standing) m.mealsStanding++;
         const b = this.ball.getPosition();
-        this.events.push({ type: 'meal', t: this.time, x: b.x, y: b.y });
+        this.events.push({ type: 'meal', t: this.time, x: b.x, y: b.y, lumen: this.ballLumen });
+        this.ballLumen = this.lumenChance > 0 && this.rng.chance(this.lumenChance);
         this.timeSinceMeal = 0;
         this.relocateBall();
         this.prevD = this.reachDistance();
@@ -264,6 +270,12 @@
       const maxT = 150 * a;
       tq = tq < -maxT ? -maxT : tq > maxT ? maxT : tq;
       chest.applyTorque(tq, true);
+    }
+
+    // Turns the current food into Lumen (the app's "Give Lumen" button).
+    makeLumen() {
+      this.ballLumen = true;
+      this.events.push({ type: 'lumen', t: this.time });
     }
 
     relocateBall() {
@@ -315,7 +327,9 @@
   }
 
   function runEpisode(brain, stage, ep, assist) {
-    const hab = new Habitat({ stage, seed: ep.seed, side: ep.side || 0, assist: assist || 0 });
+    const hab = new Habitat({
+      stage, seed: ep.seed, side: ep.side || 0, assist: assist || 0, lumenChance: LUMEN_TRAIN_CHANCE,
+    });
     const steps = Math.round(AISim.STAGES[stage].episodeSeconds / AISim.DT);
     for (let i = 0; i < steps; i++) hab.step(brain);
     return hab.summary();

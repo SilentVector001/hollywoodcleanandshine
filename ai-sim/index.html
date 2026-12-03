@@ -32,6 +32,7 @@
       <button id="btnPlay" class="primary">⏸ Pause</button>
       <button id="btnEnd">⏹ End</button>
       <button id="btnRestart">↺ Restart</button>
+      <button id="btnLumen" class="lumen" title="Turn the current food into Lumen — brain food">✨ Give Lumen</button>
       <div class="seg" role="group" aria-label="Viewing speed">
         <button data-speed="1" class="on">1×</button>
         <button data-speed="2">2×</button>
@@ -90,10 +91,11 @@
         <summary><h2>How does it learn? (the short, intuitive version)</h2></summary>
         <div class="explain-body">
           <p><b>The body is a puppet with 14 muscles.</b> Each joint (neck, spine, shoulders, elbows, hips, knees, ankles) has a motor. The brain doesn't move limbs directly. It picks a <i>target angle</i> for each joint, and the motor pulls toward it, the way you "decide" where your hand should be and your muscles work out the rest.</p>
-          <p><b>The brain is a small web of artificial neurons.</b> 46 senses go in: where each joint is, which way the body leans, whether feet or hands touch the floor, where the food is, and an inner rhythm like a heartbeat. 15 commands come out: 14 muscle targets plus one "turn around" impulse.</p>
+          <p><b>The brain is a small web of artificial neurons.</b> 47 senses go in: where each joint is, which way the body leans, whether feet or hands touch the floor, where the food is, and an inner rhythm like a heartbeat. 15 commands come out: 14 muscle targets plus one "turn around" impulse.</p>
           <p><b>Learning is practice with a vote.</b> Every round, the agent imagines about 48 slightly different versions of itself (a bit more knee here, a bit less arm there) and tries each one. Versions that got closer to the food vote "more of that"; worse ones vote "less of that". The brain takes one small step the way the votes point. It's like a child repeating a wobble thousands of times, keeping whatever worked a little better. The technique is called <i>Evolution Strategies</i>.</p>
           <p><b>The room is the teacher.</b> At first the food sits on the floor, so any wriggle that gets closer counts. Once it crawls reliably, the food floats higher, so standing up starts to pay. Then the food appears farther away, so walking pays. After that, the food keeps moving for life.</p>
           <p><b>A helping hand, then none.</b> Nobody stands by holding perfectly still; balance is constant tiny corrections. So when it's time to stand, a gentle support holds the agent up by the chest (the dashed line from the ceiling), like a parent holding a toddler's hands. The support fades on its own as the agent gets steadier. To move on, it has to stand with no help at all.</p>
+          <p><b>Lumen ✨ — brain food.</b> Real brains run on a few special nutrients: sugar (glucose) is the brain's fuel, salt (sodium) is what lets a neuron fire, and omega-3 fats and protein are the bricks new brain cells are built from. Lumen is Ari's version. Press <i>Give Lumen</i> and the current food glows violet. Ari has a sense just for it (a 47th sense, like taste), but eating it is an ordinary meal: no extra reward, so the goal never changes. What changes is the mind. Ari's brain grows 2 new neurons in each thinking layer (the bricks), and for the next 150 practice rounds it has <i>clarity</i>: it imagines twice as many variations per round (the fuel), so each round's vote is wiser. In the cloud, about 1 food in 10 is Lumen, so Ari learns what the glow means.</p>
           <p><b>It grows.</b> Every meal adds experience points and levels. Each time it masters a stage, its brain grows new neurons. They start out silent and get wired in through practice, much like new skills building on old ones.</p>
           <p><b>It lives in the cloud.</b> While this page is closed, a scheduled job on GitHub's computers keeps running practice rounds and saves the brain. When you come back, the app loads the newest version, so you can see how far it got while you were away.</p>
         </div>

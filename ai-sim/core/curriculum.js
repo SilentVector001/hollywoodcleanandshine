@@ -204,7 +204,7 @@
       state.stageLog.push({ stage: state.stage, g: state.generation + 1, t: Date.now() });
       state.window = [];
       state.growth.xp += 25;
-      growBrain(state);
+      growBrain(state, BRAIN_GROWTH_PER_STAGE);
       if (next.assist) {
         state.assist = next.assist;
         journal(state, `A helping hand: like a parent holding a toddler's hands, a gentle support steadies ${name} while learning to ${next.title.toLowerCase()}. It fades as ${name} gets steadier.`);
@@ -226,20 +226,48 @@
     if (state.history.length > HISTORY_MAX) state.history = state.history.filter((_, i) => i % 2 === 0);
   }
 
-  function growBrain(state) {
+  function growBrain(state, add, why) {
     const old = state.brain.layers;
-    const layers = AISim.grownLayers(old, BRAIN_GROWTH_PER_STAGE, BRAIN_MAX_WIDTH);
-    if (layers.every((n, i) => n === old[i])) return;
+    const layers = AISim.grownLayers(old, add, BRAIN_MAX_WIDTH);
+    if (layers.every((n, i) => n === old[i])) return false;
     const rng = AISim.makeRng(AISim.hash32(state.seedBase + state.generation * 31));
     state.brain.theta = AISim.remapParams(old, layers, state.brain.theta, (nIn) => (rng.normal() * 0.5) / Math.sqrt(nIn));
     state.es.m = AISim.remapParams(old, layers, state.es.m, null);
     state.es.v = AISim.remapParams(old, layers, state.es.v, null);
     state.brain.layers = layers;
     const hidden = layers.slice(1, -1).join(' · ');
-    journal(state, `Brain growth: thinking layers expanded to ${hidden} neurons (${AISim.paramCount(layers).toLocaleString()} connections).`);
+    journal(state, `${why || 'Brain growth'}: thinking layers expanded to ${hidden} neurons (${AISim.paramCount(layers).toLocaleString()} connections).`);
+    return true;
+  }
+
+  /*
+   * Lumen — brain food. Inspired by real brain nutrients: sugar (glucose) is
+   * the brain's fuel, salt (sodium) makes neurons fire, omega-3 and protein
+   * build new brain cells. Eating Lumen is an ordinary meal (no extra reward,
+   * so the goal doesn't change), but it boosts intelligence:
+   *   • growth  — 2 new neurons in each thinking layer (building blocks)
+   *   • clarity — for the next 150 practice rounds Ari imagines twice as many
+   *               variations per round (fuel), so each round's vote is wiser
+   * `doseId` makes applying the same dose twice harmless.
+   */
+  const LUMEN_GROWTH = 2;
+  const LUMEN_CLARITY_ROUNDS = 150;
+  function applyLumen(state, doseId) {
+    const L = state.lumen || (state.lumen = { eaten: 0, clarity: 0, doses: [] });
+    if (doseId && L.doses.includes(doseId)) return false;
+    L.eaten += 1;
+    if (doseId) {
+      L.doses.push(doseId);
+      if (L.doses.length > 200) L.doses.shift();
+    }
+    L.clarity += LUMEN_CLARITY_ROUNDS;
+    journal(state, `${state.name} ate Lumen ✨ — brain food. Clarity for the next ${L.clarity} practice rounds (twice as many imagined variations each round).`);
+    growBrain(state, LUMEN_GROWTH, 'Lumen growth');
+    return true;
   }
 
   AISim.STAGES = STAGES;
+  AISim.applyLumen = applyLumen;
   AISim.afterGeneration = afterGeneration;
   AISim.levelForXp = levelForXp;
   AISim.xpForLevel = xpForLevel;

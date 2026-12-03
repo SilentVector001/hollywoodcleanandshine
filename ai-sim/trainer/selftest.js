@@ -114,6 +114,35 @@ check('graduation moves on a stage, grows the brain and offers help', () => {
   assert.strictEqual(s.es.m.length, s.brain.theta.length);
 });
 
+check('Lumen grows the brain, doubles practice variations, and senses it', () => {
+  const s = AISim.newAgentState({ seed: 4 });
+  const before = AISim.buildJob(s).tasks.filter((t) => t.kind === 'cand').length;
+  assert(AISim.applyLumen(s, 'dose-1'));
+  assert(!AISim.applyLumen(s, 'dose-1'), 'same dose applied twice');
+  assert.deepStrictEqual(s.brain.layers, [AISim.N_IN, 26, 26, AISim.N_OUT]);
+  assert.strictEqual(AISim.buildJob(s).tasks.filter((t) => t.kind === 'cand').length, before * 2);
+  const hab = new AISim.Habitat({ stage: 0, seed: 1 });
+  hab.makeLumen();
+  assert.strictEqual(hab.observe()[AISim.N_IN - 1], 1);
+});
+
+check('older brains gain the Lumen sense without changing behaviour', () => {
+  const rng = AISim.makeRng(5);
+  const s = AISim.newAgentState({ seed: 6 });
+  const old = [AISim.N_IN - 1, 24, 24, AISim.N_OUT];
+  const p = AISim.initParams(old, rng, 0.8);
+  const ser = AISim.serializeState(s);
+  ser.brain.layers = old;
+  ser.brain.theta = Buffer.from(p.buffer).toString('base64');
+  ser.es.m = ser.es.v = Buffer.from(new Float32Array(p.length).buffer).toString('base64');
+  const back = AISim.deserializeState(ser);
+  assert.strictEqual(back.brain.layers[0], AISim.N_IN);
+  const x = new Float32Array(AISim.N_IN).map(() => rng.normal());
+  const y1 = Array.from(new AISim.Brain(old, p).forward(x.subarray(0, AISim.N_IN - 1)));
+  const y2 = Array.from(new AISim.Brain(back.brain.layers, back.brain.theta).forward(x));
+  y1.forEach((v, i) => assert(Math.abs(v - y2[i]) < 1e-5));
+});
+
 (async () => {
   const s = AISim.newAgentState({ seed: 1 });
   const before = s.brain.theta.slice();

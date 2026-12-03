@@ -245,7 +245,11 @@
             const v = 0.6 + Math.random() * 1.6;
             this.particles.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 0.8, life: 0.9 + Math.random() * 0.5 });
           }
-          this.floaters.push({ x: e.x, y: e.y + 0.25, life: 1.3, text: '+1 meal' });
+          this.floaters.push({ x: e.x, y: e.y + 0.25, life: 1.3, text: e.lumen ? '+ Lumen ✨ brain food' : '+1 meal' });
+          if (e.lumen) {
+            for (const p of this.particles.slice(-22)) p.lumen = true;
+            this.app.onLumen();
+          }
           this.app.onMeal();
         } else if (e.type === 'spawn') {
           this.ballAppear = 0;
@@ -268,7 +272,8 @@
       const where = dx >= 0 ? 'ahead' : 'behind';
       const high = b.y > 1.0 ? ', up high' : '';
       const help = hab.assist > 0.01 ? ` · helping hand ${Math.round(hab.assist * 100)}%` : '';
-      return `${name} is ${posture} · food ${where}, ${dist.toFixed(1)} m away${high}${help}`;
+      const food = hab.ballLumen ? 'Lumen ✨' : 'food';
+      return `${name} is ${posture} · ${food} ${where}, ${dist.toFixed(1)} m away${high}${help}`;
     }
   }
 
@@ -422,17 +427,30 @@
       ctx.ellipse(x, this.Y(0), 0.9 * this.s, 0.12 * this.s, 0, 0, Math.PI * 2);
       ctx.fill();
       if (r <= 0.5) return;
-      const glow = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 4);
-      glow.addColorStop(0, 'rgba(255,190,90,0.45)');
-      glow.addColorStop(1, 'rgba(255,190,90,0)');
+      const lum = hab.ballLumen;
+      const gc = lum ? '190,140,255' : '255,190,90';
+      const glow = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * (lum ? 5.5 : 4));
+      glow.addColorStop(0, `rgba(${gc},${lum ? 0.6 : 0.45})`);
+      glow.addColorStop(1, `rgba(${gc},0)`);
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(x, y, r * 4, 0, Math.PI * 2);
+      ctx.arc(x, y, r * (lum ? 5.5 : 4), 0, Math.PI * 2);
       ctx.fill();
+      if (lum) {
+        // orbiting sparkles
+        ctx.fillStyle = 'rgba(235,220,255,0.9)';
+        for (let i = 0; i < 5; i++) {
+          const a = t * 1.7 + (i * Math.PI * 2) / 5;
+          const rr2 = r * (1.9 + 0.3 * Math.sin(t * 3 + i));
+          ctx.beginPath();
+          ctx.arc(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2, Math.max(1.2, r * 0.12), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       const core = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
-      core.addColorStop(0, '#fffbe8');
-      core.addColorStop(0.45, '#ffc56b');
-      core.addColorStop(1, '#e07b1a');
+      core.addColorStop(0, lum ? '#fbf6ff' : '#fffbe8');
+      core.addColorStop(0.45, lum ? '#c9a2ff' : '#ffc56b');
+      core.addColorStop(1, lum ? '#6a3fd0' : '#e07b1a');
       ctx.fillStyle = core;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -619,7 +637,7 @@
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.life -= dt;
-        ctx.fillStyle = `rgba(255,190,90,${Math.max(0, p.life)})`;
+        ctx.fillStyle = p.lumen ? `rgba(200,160,255,${Math.max(0, p.life)})` : `rgba(255,190,90,${Math.max(0, p.life)})`;
         ctx.beginPath();
         ctx.arc(this.X(p.x), this.Y(p.y), Math.max(1.5, 0.02 * this.s), 0, Math.PI * 2);
         ctx.fill();
@@ -912,6 +930,37 @@
     onMeal() {
       /* live meals are only for watching; learning happens in practice rounds */
     }
+    giveLumen() {
+      const hab = this.life.hab;
+      if (hab.ballLumen) return this.flashStatus('The food already glows with Lumen ✨');
+      hab.makeLumen();
+      this.flashStatus(`The food glows violet: Lumen ✨ — ${this.state.name} can sense it`);
+    }
+    // Ari ate Lumen in the live room: feed the brain. Doses are remembered per
+    // agent, so they survive when a newer copy arrives from the cloud.
+    onLumen() {
+      const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      const doses = (this.prefs.lumenDoses || []).filter((d) => d.lineage === this.state.lineageId);
+      doses.push({ id, lineage: this.state.lineageId });
+      this.prefs.lumenDoses = doses.slice(-100);
+      Store.setPrefs(this.prefs);
+      A.applyLumen(this.state, id);
+      this.afterLumen();
+      this.flashStatus(`${this.state.name} ate Lumen ✨ — the brain grows, and practice gets sharper`);
+    }
+    reapplyLumen() {
+      let n = 0;
+      for (const d of this.prefs.lumenDoses || []) {
+        if (d.lineage === this.state.lineageId && A.applyLumen(this.state, d.id)) n++;
+      }
+      return n;
+    }
+    afterLumen() {
+      this.life.syncBrain();
+      Store.save(this.state);
+      this.renderStats();
+      this.renderJournal();
+    }
 
     // ---- learning rounds finished ---------------------------------------
     onGeneration() {
@@ -973,6 +1022,7 @@
     adopt(state, source) {
       if (this.prefs.customName) state.name = this.prefs.customName;
       this.state = state;
+      this.reapplyLumen();
       this.source = source;
       this.fresh = false;
       this.prefs.source = source;
@@ -987,6 +1037,7 @@
       $('btnPlay').addEventListener('click', () => (this.paused || this.ended ? this.resume() : this.pause()));
       $('btnEnd').addEventListener('click', () => this.end());
       $('btnRestart').addEventListener('click', () => this.restart());
+      $('btnLumen').addEventListener('click', () => this.giveLumen());
       document.querySelectorAll('[data-speed]').forEach((b) =>
         b.addEventListener('click', () => {
           this.life.speed = +b.dataset.speed;
@@ -1172,6 +1223,7 @@
         ['Skill now', `${(sk.meals || 0).toFixed(2)}`, `meals per attempt · ${Math.round((sk.standFrac || 0) * 100)}% standing`],
         ['Level', `${lvl}`, `<div class="xp"><div style="width:${(xpFrac * 100).toFixed(0)}%"></div></div>`],
         ['Brain', `${neurons} neurons`, `${fmt(A.paramCount(L))} connections`],
+        ['Lumen ✨', `${fmt((st.lumen && st.lumen.eaten) || 0)} eaten`, st.lumen && st.lumen.clarity > 0 ? `clarity: ${fmt(st.lumen.clarity)} rounds left` : 'brain food · press ✨ Give Lumen'],
         ['Age', ago(st.born).replace(' ago', ''), `born ${when(st.born)}`],
         ['Cloud', st.lastCloudRun ? ago(st.lastCloudRun.at) : '—', st.lastCloudRun ? `+${fmt(st.lastCloudRun.generations)} rounds last time · ${fmt(st.stats.cloudRuns)} sessions` : 'no cloud practice yet'],
       ];

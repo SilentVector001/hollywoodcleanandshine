@@ -34,6 +34,8 @@ button, .file-btn {
 }
 button:hover, .file-btn:hover { border-color: #3a4866; }
 button.primary { background: #1d3557; border-color: #2c5282; }
+button.lumen { background: #2a1d4a; border-color: #5b3fa0; color: #e4d6ff; }
+button.lumen:hover { border-color: #8f6ae0; }
 button:focus-visible, input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .top {

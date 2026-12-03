@@ -35,7 +35,9 @@
     const candEps = [];
     for (let e = 0; e < es.epsPerCandidate; e++) candEps.push(ep(e + 1, e % 2 === 0 ? 1 : -1));
     const tasks = [];
-    for (let i = 0; i < es.pairs; i++) {
+    const clear = state.lumen && state.lumen.clarity > 0; // Lumen clarity
+    const pairs = es.pairs * (clear ? 2 : 1);
+    for (let i = 0; i < pairs; i++) {
       const noiseSeed = AISim.hash32(base + 100003 * (i + 1));
       tasks.push({ id: tasks.length, kind: 'cand', pair: i, sign: 1, noiseSeed, episodes: candEps });
       tasks.push({ id: tasks.length, kind: 'cand', pair: i, sign: -1, noiseSeed, episodes: candEps });
@@ -67,7 +69,10 @@
     const n = theta.length;
     const g = new Float32Array(n);
     const noise = new Float32Array(n);
-    for (let i = 0; i < es.pairs; i++) {
+    // If the brain grew while this round was running (e.g. Lumen eaten), the
+    // votes were cast for the old shape: skip them this once.
+    const sameShape = job.layers.join() === state.brain.layers.join();
+    for (let i = 0; sameShape && i < cands.length / 2; i++) {
       const tp = cands[2 * i];
       const w = ranks[2 * i] - ranks[2 * i + 1];
       if (w === 0) continue;
@@ -75,12 +80,12 @@
       for (let j = 0; j < n; j++) g[j] += w * noise[j];
     }
     const scale = 1 / (cands.length * es.sigma);
-    es.t += 1;
+    if (sameShape) es.t += 1;
     const b1 = es.beta1;
     const b2 = es.beta2;
     const c1 = 1 - Math.pow(b1, es.t);
     const c2 = 1 - Math.pow(b2, es.t);
-    for (let j = 0; j < n; j++) {
+    for (let j = 0; sameShape && j < n; j++) {
       const gj = g[j] * scale - es.l2 * theta[j];
       es.m[j] = b1 * es.m[j] + (1 - b1) * gj;
       es.v[j] = b2 * es.v[j] + (1 - b2) * gj * gj;
@@ -129,6 +134,7 @@
       meanFitness: fitSum / cands.length,
     };
     AISim.afterGeneration(state, exam, practice);
+    if (state.lumen && state.lumen.clarity > 0) state.lumen.clarity -= 1;
     state.generation += 1;
     state.updated = Date.now();
     return { exam, practice };
